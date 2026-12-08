@@ -31,16 +31,39 @@ function formatDistance(yards) {
   return `${distance.toFixed(1)} ${unit}`;
 }
 
+function updateCarryField() {
+  const inMetres = displayUnit.value === "m";
+  get("carryLabel").textContent = inMetres ? "Carry (metres)" : "Carry (yards)";
+  carry.max = inMetres ? "457.2" : "500";
+}
+
+updateCarryField();
+
 displayUnit.onchange = () => {
   localStorage.setItem(unitKey, displayUnit.value);
+  carry.value = "";
+  updateCarryField();
   refresh();
 };
 const key = "carry-book-shots-v1";
-for (const name of clubs) club.add(new Option(name,name));
+
+for (const name of clubs) {
+  club.add(new Option(name, name));
+}
 club.value = clubs.includes("7-iron") ? "7-iron" : clubs[0];
+
 function readShots() {
   const rows = JSON.parse(localStorage.getItem(key) || "[]");
-  if (!Array.isArray(rows) || !rows.every(s => s && typeof s.club === "string" && Number.isFinite(s.yards) && typeof s.id === "string")) throw Error("Invalid data");
+
+  if (!Array.isArray(rows) || !rows.every(shot =>
+    shot &&
+    typeof shot.club === "string" &&
+    Number.isFinite(shot.yards) &&
+    typeof shot.id === "string"
+  )) {
+    throw new Error("Invalid saved shot data");
+  }
+
   return rows;
 }
 function render(shots) {
@@ -101,7 +124,7 @@ averages.append(card);
     remove.textContent = "Remove";
     remove.setAttribute("aria-label","Remove " + shot.club + " shot of " + shot.yards + " yards");
     remove.onclick = () => update(rows => rows.filter(s => s.id !== shot.id),"Shot removed.");
-    row.append(shot.club + " Â· " + shot.yards + " yd",remove);
+    row.append(`${shot.club} · ${formatDistance(shot.yards)}`, remove);
     history.append(row);
   }
   if (!shots.length) {
@@ -123,7 +146,12 @@ function update(change,message) {
 }
 document.querySelector("form").onsubmit = event => {
   event.preventDefault();
-  const shot = {id:crypto.randomUUID(),club:club.value,yards:carry.valueAsNumber};
+const enteredDistance = carry.valueAsNumber;
+const yards = displayUnit.value === "m"
+  ? enteredDistance / 0.9144
+  : enteredDistance;
+
+const shot = { id: crypto.randomUUID(), club: club.value, yards: yards };
   if (update(rows => [...rows,shot],"Shot saved on this browser.")) {
     carry.value = "";
     carry.focus();
